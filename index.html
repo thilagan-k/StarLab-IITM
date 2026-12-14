@@ -342,6 +342,24 @@
             margin-left: 0.25rem;
             font-size: 0.82em;
         }
+        /* Special attention for Graduated */
+        .news-flash a.flash-graduated {
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.35), rgba(245, 158, 11, 0.25));
+            border: 1.5px solid #fbbf24;
+            color: #fffbeb;
+            font-weight: 700;
+            box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.25), 0 2px 10px rgba(251, 191, 36, 0.3);
+            animation: grad-glow 2.4s ease-in-out infinite;
+        }
+        .news-flash a.flash-graduated:hover {
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.55), rgba(245, 158, 11, 0.4));
+            color: #fffbeb;
+            border-color: #fde68a;
+        }
+        @keyframes grad-glow {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3), 0 2px 8px rgba(251, 191, 36, 0.25); }
+            50% { box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.45), 0 4px 14px rgba(251, 191, 36, 0.45); }
+        }
         .news-flash-content span:not(.badge-new) {
             color: #e0f2fe;
             font-weight: 600;
@@ -2959,11 +2977,20 @@
 
         if (!items.length) return;
 
+        // Put Graduated first so they get special attention
+        items.sort((a, b) => (a.extra === 'Graduated' ? -1 : 0) - (b.extra === 'Graduated' ? -1 : 0));
         const bits = items.map(i => {
-            const label = i.title + (i.extra ? ' (' + i.extra + ')' : '');
-            const tab = i.href === '#conference-tab' ? 'conference' : (i.extra === 'Patent' ? 'patents' : (i.href === '#news' ? '' : 'journal'));
+            const isGrad = i.extra === 'Graduated';
+            const label = isGrad
+                ? '🎓 ' + i.title + ' <em>Graduated</em>'
+                : (i.title + (i.extra ? ' (' + i.extra + ')' : ''));
+            const tab = isGrad ? 'Alumni'
+                : (i.href === '#conference-tab' ? 'conference'
+                : (i.extra === 'Patent' ? 'patents'
+                : (i.href === '#news' ? '' : 'journal')));
             const href = i.href === '#conference-tab' ? '#publications' : i.href;
-            return '<a href="' + href + '" data-flash-tab="' + tab + '">' + label + '</a>';
+            const cls = isGrad ? ' class="flash-graduated"' : '';
+            return '<a href="' + href + '"' + cls + ' data-flash-tab="' + tab + '">' + label + '</a>';
         }).join(' <span style="opacity:0.55;margin:0 0.15rem;">✦</span> ');
 
         const block = '<div class="news-flash-content"><span class="badge-new">NEW</span><span>Latest: ' + bits + '</span></div>';
