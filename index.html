@@ -2010,6 +2010,10 @@
     // Columns: Name | Role | LastKnown | Photo | ProfileLink | Scholar | ResearchGate | LinkedIn
     const ALUMNI_PDF_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQv0BJbnPaUe14f_PH7mtM5QbnRD-ECwTp1ZP-qpQkkOeUlFX9XmSvvBSEBer8L-eowpfnihN4qoao6/pub?output=csv";   // <-- paste your Alumni Post Doc Google Sheet CSV URL here
 
+    // Highlight bar (scrolling news). Columns: Title | Type | Link | Show
+    // Show = Yes (or blank) to appear. Type can be Journal, Conference, Patent, News, Graduated.
+    const HIGHLIGHT_SHEET_CSV_URL = "";   // <-- paste your Highlight Google Sheet CSV URL here
+
 
     // Always fetch the latest published sheet (bypass browser + Google cache)
     async function fetchSheetCSV(url) {
@@ -2932,6 +2936,41 @@
     window.loadAlumniMTechFromSheet = loadAlumniMTechFromSheet;
     window.loadAlumniPDFFromSheet = loadAlumniPDFFromSheet;
 
+
+    let highlightSheetItems = [];
+    async function loadHighlightFromSheet() {
+        highlightSheetItems = [];
+        if (!HIGHLIGHT_SHEET_CSV_URL) { updateNewsFlash(); return; }
+        try {
+            const csv = await fetchSheetCSV(HIGHLIGHT_SHEET_CSV_URL);
+            const rows = parseCSV(csv);
+            if (rows.length < 2) { updateNewsFlash(); return; }
+            const headers = rows[0].map(h => h.trim().toLowerCase());
+            const idx = (name) => headers.indexOf(name.toLowerCase());
+            const iTitle = idx('title') !== -1 ? idx('title') : 0;
+            const iType = idx('type') !== -1 ? idx('type') : idx('kind');
+            const iLink = idx('link') !== -1 ? idx('link') : idx('url');
+            const iShow = idx('show') !== -1 ? idx('show') : idx('active');
+            for (let r = 1; r < rows.length; r++) {
+                const row = rows[r];
+                const title = (row[iTitle] || '').trim();
+                if (!title) continue;
+                const show = iShow >= 0 ? String(row[iShow] || '').trim().toLowerCase() : 'yes';
+                if (show === 'no' || show === 'false' || show === '0') continue;
+                const type = (iType >= 0 ? row[iType] : '') || '';
+                const link = (iLink >= 0 ? row[iLink] : '') || '';
+                highlightSheetItems.push({
+                    title: title,
+                    extra: type.trim() || 'Highlight',
+                    href: link.trim() || '#publications'
+                });
+            }
+        } catch (e) {
+            console.warn('Could not load Highlight sheet:', e);
+        }
+        updateNewsFlash();
+    }
+
     function updateNewsFlash() {
         const track = document.querySelector('.news-flash-track');
         const flash = document.getElementById('news-flash');
@@ -2943,6 +2982,8 @@
             if (!t || items.some(i => i.title === t)) return;
             items.push({ title: t, href: href || '#publications', extra: kind || '' });
         };
+        // Items from the Highlight Google Sheet appear first
+        highlightSheetItems.forEach(h => add(h.title, h.href, h.extra));
 
         // Journals → Publications (Journals tab)
         document.querySelectorAll('#journal-list .publication-item').forEach(el => {
@@ -2980,7 +3021,7 @@
         // Put Graduated first so they get special attention
         items.sort((a, b) => (a.extra === 'Graduated' ? -1 : 0) - (b.extra === 'Graduated' ? -1 : 0));
         const bits = items.map(i => {
-            const isGrad = i.extra === 'Graduated';
+            const isGrad = String(i.extra || '').toLowerCase().includes('graduated');
             const label = isGrad
                 ? '🎓 ' + i.title + ' <em>Graduated</em>'
                 : (i.title + (i.extra ? ' (' + i.extra + ')' : ''));
@@ -3012,6 +3053,7 @@
         loadAlumniMSFromSheet();
         loadAlumniMTechFromSheet();
         loadAlumniPDFFromSheet();
+        loadHighlightFromSheet();
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', runSheetLoaders);
